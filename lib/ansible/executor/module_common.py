@@ -960,7 +960,7 @@ def _find_module_utils(
         become_plugin: BecomeBase | None,
         environment: dict[str, str],
         remote_is_local: bool = False,
-        module_temp_dir: str | None = None,
+        module_temp_dir: str = '~/.ansible/tmp',
 ) -> _BuiltModule:
     """
     Given the source of the module, convert it to a Jinja2 template to insert
@@ -969,10 +969,6 @@ def _find_module_utils(
     module_substyle: t.Literal['binary', 'jsonargs', 'non_native_want_json', 'old', 'powershell', 'python']
     module_style: t.Literal['binary', 'new', 'non_native_want_json', 'old']
     module_substyle = module_style = 'old'
-
-    if module_temp_dir is None:
-        # need one, even if it's ugly hardcoded default, to avoid using remote TEMP env variables
-        module_temp_dir = '~/.ansible/tmp'
 
     # module_style is something important to calling code (ActionBase).  It
     # determines how arguments are formatted (json vs k=v) and whether
