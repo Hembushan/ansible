@@ -34,7 +34,7 @@ def get_composite_name(collection, name, path, depth):
             resolved_collection = 'ansible.builtin'
         resource_name = '.'.join(name.split(f"{resolved_collection}.")[1:])
 
-    # collectionize name
+    # create FQCN
     composite = [resolved_collection]
     if depth:
         composite.extend(path.split(os.path.sep)[depth * -1:])
@@ -84,7 +84,7 @@ def _list_plugins_from_paths(ptype, dirs, collection, depth=0):
                                 to_native(b_ext) in C.REJECT_EXTS,       # general extensions to ignore
                                 b_ext in (b'.yml', b'.yaml', b'.json'),  # ignore docs files TODO: constant!
                                 plugin in IGNORE.get(bkey, ()),          # plugin in reject list
-                                os.path.islink(full_path),               # skip aliases, author should document in 'aliaes' field
+                                os.path.islink(full_path),               # skip aliases, author should document in 'aliases' field
                         ]):
                             continue
 
