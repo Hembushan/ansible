@@ -21,6 +21,7 @@ import re
 import traceback
 
 from collections.abc import Sequence
+from warnings import warn as _emit_warning
 
 from ansible.errors.yaml_strings import (
     YAML_COMMON_DICT_ERROR,
@@ -57,7 +58,28 @@ class AnsibleError(Exception):
         self._suppress_extended_error = suppress_extended_error
         self._message = to_native(message)
         self.obj = obj
-        self.orig_exc = orig_exc
+        if orig_exc is not None:
+            _emit_warning(
+                'Passing the underlying error through the `orig_exc` argument '
+                'is deprecated. Instead, use native Python 3 exception cause '
+                'chaining syntax: `raise ... from ...`',
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            self.__cause__ = orig_exc
+
+    @property
+    def orig_exc(self) -> BaseException | None:
+        """The underlying exception object.
+
+        If the exception cause is undefined, it's set to :py:data:`None`.
+        """
+        return self.__cause__
+
+    @orig_exc.setter
+    def orig_exc(self, underlying_exception: BaseException | None) -> None:
+        """Set the underlying exception as cause of the current one."""
+        self.__cause__ = underlying_exception
 
     @property
     def message(self):
@@ -78,6 +100,8 @@ class AnsibleError(Exception):
                 message.append(
                     '\n\n%s' % to_native(extended_error)
                 )
+        elif self.__cause__:
+            message.append('. %s' % to_native(self.__cause__))
 
         return ''.join(message)
 
