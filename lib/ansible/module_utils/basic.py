@@ -402,7 +402,7 @@ class AnsibleModule(object):
         # May be used to set modifications to the environment for any
         # run_command invocation
         self.run_command_environ_update: dict[str, str] = {}
-        self._clean: dict | str | None = {}
+        self._clean: dict[t.Never, t.Never] | str | None = {}
 
         self.aliases = {}
         self._legal_inputs: list = []  # no longer used?
