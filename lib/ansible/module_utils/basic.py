@@ -369,7 +369,7 @@ def missing_required_lib(library: str, reason: str | None = None, url: str | Non
 class AnsibleModule(object):
     def __init__(self, argument_spec, bypass_checks: bool = False, no_log: bool = False,
                  mutually_exclusive=None, required_together=None,
-                 required_one_of=None, add_file_common_args=False,
+                 required_one_of=None, add_file_common_args: bool = False,
                  supports_check_mode: bool = False, required_if=None, required_by=None):
 
         """
@@ -1420,7 +1420,7 @@ class AnsibleModule(object):
 
         return bin_path
 
-    def boolean(self, arg: t.Any) -> bool:
+    def boolean(self, arg: object) -> bool:
         """Convert the argument to a boolean"""
         if arg is None:
             return arg
@@ -1430,7 +1430,7 @@ class AnsibleModule(object):
         except TypeError as e:
             self.fail_json(msg=to_native(e))
 
-    def jsonify(self, data: t.Any) -> str:
+    def jsonify(self, data: object) -> str:
         # deprecated: description='deprecate AnsibleModule.jsonify()' core_version='2.23'
         # deprecate(
         #     msg="The `AnsibleModule.jsonify' method is deprecated.",
@@ -1443,7 +1443,7 @@ class AnsibleModule(object):
         except UnicodeError as e:
             self.fail_json(msg=to_text(e))
 
-    def from_json(self, data: str) -> t.Any:
+    def from_json(self, data: str) -> object:
         return json.loads(data)
 
     def add_cleanup_file(self, path):
