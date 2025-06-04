@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import codecs
 import json
+import typing as _t
 
 from ansible.module_utils.six import (
     binary_type,
@@ -25,8 +26,31 @@ _COMPOSED_ERROR_HANDLERS = frozenset((None, 'surrogate_or_replace',
                                       'surrogate_or_strict',
                                       'surrogate_then_replace'))
 
+_ErrorHandlers = _t.Literal[
+    # Composed error handlers, see above:
+    "surrogate_or_replace",
+    "surrogate_or_strict",
+    "surrogate_then_replace",
+    # Error handlers from https://docs.python.org/3/library/codecs.html#codec-base-classes:
+    "strict",
+    "ignore",
+    "replace",
+    "backslashreplace",
+    "surrogateescape",
+    "xmlcharrefreplace",
+    "namereplace",
+    "surrogatepass",
+]
 
-def to_bytes(obj, encoding='utf-8', errors=None, nonstring='simplerepr'):
+_NonString = _t.Literal[
+    "simplerepr",
+    "empty",
+    "passthru",
+    "strict",
+]
+
+
+def to_bytes(obj: _t.Any, encoding: str = 'utf-8', errors: _ErrorHandlers | None = None, nonstring: _NonString = 'simplerepr') -> bytes:
     """Make sure that a string is a byte string
 
     :arg obj: An object to make sure is a byte string.  In most cases this
@@ -114,8 +138,8 @@ def to_bytes(obj, encoding='utf-8', errors=None, nonstring='simplerepr'):
                 # surrogate_then_escape and errors was surrogateescape
 
                 # Slow but works
-                return_string = obj.encode('utf-8', 'surrogateescape')
-                return_string = return_string.decode('utf-8', 'replace')
+                return_bytes = obj.encode('utf-8', 'surrogateescape')
+                return_string = return_bytes.decode('utf-8', 'replace')
                 return return_string.encode(encoding, 'replace')
             raise
 
@@ -143,7 +167,7 @@ def to_bytes(obj, encoding='utf-8', errors=None, nonstring='simplerepr'):
     return to_bytes(value, encoding, errors)
 
 
-def to_text(obj, encoding='utf-8', errors=None, nonstring='simplerepr'):
+def to_text(obj: _t.Any, encoding: str = 'utf-8', errors: _ErrorHandlers | None = None, nonstring: _NonString = 'simplerepr') -> str:
     """Make sure that a string is a text string
 
     :arg obj: An object to make sure is a text string.  In most cases this
@@ -237,7 +261,7 @@ def to_text(obj, encoding='utf-8', errors=None, nonstring='simplerepr'):
 to_native = to_text
 
 
-def jsonify(data, **kwargs):
+def jsonify(data: _t.Any, **kwargs) -> str:
     from ansible.module_utils.common import json as _common_json
     # from ansible.module_utils.common.warnings import deprecate
 
@@ -251,7 +275,7 @@ def jsonify(data, **kwargs):
     return json.dumps(data, cls=_common_json._get_legacy_encoder(), _decode_bytes=True, **kwargs)
 
 
-def container_to_bytes(d, encoding='utf-8', errors='surrogate_or_strict'):
+def container_to_bytes(d: _t.Any, encoding: str = 'utf-8', errors: _ErrorHandlers = 'surrogate_or_strict') -> _t.Any:
     """ Recursively convert dict keys and values to byte str
 
         Specialized for json return because this only handles, lists, tuples,
@@ -271,7 +295,7 @@ def container_to_bytes(d, encoding='utf-8', errors='surrogate_or_strict'):
         return d
 
 
-def container_to_text(d, encoding='utf-8', errors='surrogate_or_strict'):
+def container_to_text(d: _t.Any, encoding: str = 'utf-8', errors: _ErrorHandlers = 'surrogate_or_strict') -> _t.Any:
     """Recursively convert dict keys and values to text str
 
     Specialized for json return because this only handles, lists, tuples,

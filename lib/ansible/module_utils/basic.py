@@ -170,6 +170,9 @@ from ansible.module_utils.common.warnings import (
     warn,
 )
 
+if t.TYPE_CHECKING:
+    from .common.text.converters import _ErrorHandlers
+
 # Note: When getting Sequence from collections, it matches with strings. If
 # this matters, make sure to check for strings before checking for sequencetype
 SEQUENCETYPE = frozenset, KeysView, Sequence
@@ -214,7 +217,7 @@ PERMS_RE = re.compile(r'^[rwxXstugo]*$')
 # Deprecated functions
 #
 
-def get_platform():
+def get_platform() -> str:
     """
     **Deprecated** Use :py:func:`platform.system` directly.
 
@@ -349,7 +352,7 @@ def _load_params():
     return ansible_module_args
 
 
-def missing_required_lib(library, reason=None, url=None):
+def missing_required_lib(library: str, reason: str | None = None, url: str | None = None) -> str:
     hostname = platform.node()
     msg = "Failed to import the required Python library (%s) on %s's Python %s." % (library, hostname, sys.executable)
     if reason:
@@ -364,10 +367,10 @@ def missing_required_lib(library, reason=None, url=None):
 
 
 class AnsibleModule(object):
-    def __init__(self, argument_spec, bypass_checks=False, no_log=False,
+    def __init__(self, argument_spec, bypass_checks: bool = False, no_log: bool = False,
                  mutually_exclusive=None, required_together=None,
                  required_one_of=None, add_file_common_args=False,
-                 supports_check_mode=False, required_if=None, required_by=None):
+                 supports_check_mode: bool = False, required_if=None, required_by=None):
 
         """
         Common code for quickly building an ansible module in Python
@@ -389,7 +392,7 @@ class AnsibleModule(object):
         self.required_one_of = required_one_of
         self.required_if = required_if
         self.required_by = required_by
-        self.cleanup_files = []
+        self.cleanup_files: list[str | bytes | os.PathLike] = []
         self._debug = False
         self._diff = False
         self._socket_path = None
@@ -398,12 +401,12 @@ class AnsibleModule(object):
         self._verbosity = 0
         # May be used to set modifications to the environment for any
         # run_command invocation
-        self.run_command_environ_update = {}
-        self._clean = {}
+        self.run_command_environ_update: dict[str, str] = {}
+        self._clean: dict | str | None = {}
 
         self.aliases = {}
-        self._legal_inputs = []
-        self._options_context = list()
+        self._legal_inputs: list = []  # no longer used?
+        self._options_context: list = list()  # no longer used?
         self._tmpdir = None
 
         if add_file_common_args:
@@ -467,7 +470,7 @@ class AnsibleModule(object):
         self._set_cwd()
 
     @property
-    def tmpdir(self):
+    def tmpdir(self) -> str:
         # if _ansible_tmpdir was not set and we have a remote_tmp,
         # the module needs to create it and clean it up once finished.
         # otherwise we create our own module tmp dir from the system defaults
@@ -1270,11 +1273,11 @@ class AnsibleModule(object):
                     msg_to_log=msg,
                 )
 
-    def debug(self, msg):
+    def debug(self, msg: str) -> None:
         if self._debug:
             self.log('[debug] %s' % msg)
 
-    def log(self, msg, log_args=None):
+    def log(self, msg: str, log_args=None) -> None:
 
         if not self.no_log:
 
@@ -1336,7 +1339,7 @@ class AnsibleModule(object):
             else:
                 self._log_to_syslog(journal_msg)
 
-    def _log_invocation(self):
+    def _log_invocation(self) -> None:
         """ log that ansible ran the module """
         # TODO: generalize a separate log function and make log_invocation use it
         # Sanitize possible password argument when logging.
@@ -1361,15 +1364,15 @@ class AnsibleModule(object):
                     param_val = param_val.encode('utf-8')
                 log_args[param] = heuristic_log_sanitize(param_val, self.no_log_values)
 
-        msg = ['%s=%s' % (to_native(arg), to_native(val)) for arg, val in log_args.items()]
-        if msg:
-            msg = 'Invoked with %s' % ' '.join(msg)
+        msg_list = ['%s=%s' % (to_native(arg), to_native(val)) for arg, val in log_args.items()]
+        if msg_list:
+            msg = 'Invoked with %s' % ' '.join(msg_list)
         else:
             msg = 'Invoked'
 
         self.log(msg, log_args=log_args)
 
-    def _set_cwd(self):
+    def _set_cwd(self) -> str | None:
         try:
             cwd = os.getcwd()
             if not os.access(cwd, os.F_OK | os.R_OK):
@@ -1389,7 +1392,15 @@ class AnsibleModule(object):
         # and we don't want to break modules unnecessarily
         return None
 
-    def get_bin_path(self, arg, required=False, opt_dirs=None):
+    @t.overload
+    def get_bin_path(self, arg: str, required: t.Literal[True], opt_dirs: list[str] = None) -> str:
+        ...
+
+    @t.overload
+    def get_bin_path(self, arg: str, required: bool = False, opt_dirs: list[str] = None) -> str | None:
+        ...
+
+    def get_bin_path(self, arg: str, required: bool = False, opt_dirs: list[str] = None) -> str | None:
         """
         Find system executable in PATH.
 
@@ -1409,7 +1420,7 @@ class AnsibleModule(object):
 
         return bin_path
 
-    def boolean(self, arg):
+    def boolean(self, arg: t.Any) -> bool:
         """Convert the argument to a boolean"""
         if arg is None:
             return arg
@@ -1419,7 +1430,7 @@ class AnsibleModule(object):
         except TypeError as e:
             self.fail_json(msg=to_native(e))
 
-    def jsonify(self, data):
+    def jsonify(self, data: t.Any) -> str:
         # deprecated: description='deprecate AnsibleModule.jsonify()' core_version='2.23'
         # deprecate(
         #     msg="The `AnsibleModule.jsonify' method is deprecated.",
@@ -1432,7 +1443,7 @@ class AnsibleModule(object):
         except UnicodeError as e:
             self.fail_json(msg=to_text(e))
 
-    def from_json(self, data):
+    def from_json(self, data: str) -> t.Any:
         return json.loads(data)
 
     def add_cleanup_file(self, path):
@@ -1649,7 +1660,7 @@ class AnsibleModule(object):
         """ Return SHA-256 hex digest of local file using digest_from_file(). """
         return self.digest_from_file(filename, 'sha256')
 
-    def backup_local(self, fn):
+    def backup_local(self, fn: str | os.PathLike[str]) -> str:
         """make a date-marked backup of the specified file, return True or False on success or failure"""
 
         backupdest = ''
@@ -2154,13 +2165,13 @@ class AnsibleModule(object):
         with open(filename, 'a') as fh:
             fh.write(str)
 
-    def bytes_to_human(self, size):
+    def bytes_to_human(self, size: int) -> str:
         return bytes_to_human(size)
 
     # for backwards compatibility
     pretty_bytes = bytes_to_human
 
-    def human_to_bytes(self, number, isbits=False):
+    def human_to_bytes(self, number: str, isbits: bool = False) -> int:
         return human_to_bytes(number, isbits=isbits)
 
     #
@@ -2185,7 +2196,7 @@ class AnsibleModule(object):
         return buffer_size
 
 
-def get_module_path():
+def get_module_path() -> str:
     return os.path.dirname(os.path.realpath(__file__))
 
 
