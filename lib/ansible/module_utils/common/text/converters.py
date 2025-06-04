@@ -49,8 +49,36 @@ _NonString = _t.Literal[
     "strict",
 ]
 
+_NonStringNotPassthru = _t.Literal[
+    "simplerepr",
+    "empty",
+    "strict",
+]
 
-def to_bytes(obj: _t.Any, encoding: str = 'utf-8', errors: _ErrorHandlers | None = None, nonstring: _NonString = 'simplerepr') -> bytes:
+_T = _t.TypeVar("_T")
+
+
+@_t.overload
+def to_bytes(obj: _T, encoding: str = 'utf-8', errors: _ErrorHandlers | None = None, nonstring: _NonStringNotPassthru = 'simplerepr') -> bytes:
+    ...
+
+
+@_t.overload
+def to_bytes(obj: _T, encoding: str, errors: _ErrorHandlers | None, nonstring: _t.Literal["passthru"]) -> bytes | _T:
+    ...
+
+
+@_t.overload
+def to_bytes(obj: _T, encoding: str = 'utf-8', errors: _ErrorHandlers | None = None, *, nonstring: _t.Literal["passthru"]) -> bytes | _T:
+    ...
+
+
+@_t.overload
+def to_bytes(obj: _T, encoding: str = 'utf-8', errors: _ErrorHandlers | None = None, nonstring: _NonString = 'simplerepr') -> bytes | _T:
+    ...
+
+
+def to_bytes(obj: _T, encoding: str = 'utf-8', errors: _ErrorHandlers | None = None, nonstring: _NonString = 'simplerepr') -> bytes | _T:
     """Make sure that a string is a byte string
 
     :arg obj: An object to make sure is a byte string.  In most cases this
@@ -167,7 +195,27 @@ def to_bytes(obj: _t.Any, encoding: str = 'utf-8', errors: _ErrorHandlers | None
     return to_bytes(value, encoding, errors)
 
 
-def to_text(obj: _t.Any, encoding: str = 'utf-8', errors: _ErrorHandlers | None = None, nonstring: _NonString = 'simplerepr') -> str:
+@_t.overload
+def to_text(obj: _T, encoding: str = 'utf-8', errors: _ErrorHandlers | None = None, nonstring: _NonStringNotPassthru = 'simplerepr') -> str:
+    ...
+
+
+@_t.overload
+def to_text(obj: _T, encoding: str, errors: _ErrorHandlers | None, nonstring: _t.Literal['passthru']) -> str | _T:
+    ...
+
+
+@_t.overload
+def to_text(obj: _T, encoding: str = 'utf-8', errors: _ErrorHandlers | None = None, *, nonstring: _t.Literal['passthru']) -> str | _T:
+    ...
+
+
+@_t.overload
+def to_text(obj: _T, encoding: str = 'utf-8', errors: _ErrorHandlers | None = None, nonstring: _NonString = 'simplerepr') -> str | _T:
+    ...
+
+
+def to_text(obj: _T, encoding: str = 'utf-8', errors: _ErrorHandlers | None = None, nonstring: _NonString = 'simplerepr') -> str | _T:
     """Make sure that a string is a text string
 
     :arg obj: An object to make sure is a text string.  In most cases this
