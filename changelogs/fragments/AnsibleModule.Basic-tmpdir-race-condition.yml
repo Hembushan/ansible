@@ -1,0 +1,2 @@
+bugfixes:
+  - AnsibleModule.tmpdir - Fix using the remote temp directory as the base directory (https://github.com/ansible/ansible/issues/84907).

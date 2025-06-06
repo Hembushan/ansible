@@ -480,6 +480,9 @@ class AnsibleModule(object):
             if basedir is not None and not os.path.exists(basedir):
                 try:
                     os.makedirs(basedir, mode=0o700)
+                except FileExistsError:
+                    self.warn("Unable to create remote_tmp %s. "
+                              "This is either an attempt to use parallelism or an attack." % basedir)
                 except (OSError, IOError) as e:
                     self.warn("Unable to use %s as temporary directory, "
                               "failing back to system: %s" % (basedir, to_native(e)))
