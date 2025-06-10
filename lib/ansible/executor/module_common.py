@@ -959,7 +959,8 @@ def _find_module_utils(
         async_timeout: int,
         become_plugin: BecomeBase | None,
         environment: dict[str, str],
-        remote_is_local: bool = False
+        remote_is_local: bool = False,
+        module_temp_dir: str = '~/.ansible/tmp',
 ) -> _BuiltModule:
     """
     Given the source of the module, convert it to a Jinja2 template to insert
@@ -1135,6 +1136,7 @@ def _find_module_utils(
             coverage_config=coverage_config,
             coverage_output=coverage_output,
             rlimit_nofile=rlimit_nofile,
+            module_temp_dir=module_temp_dir,
         )
 
         args_string = '\n'.join(f'{key}={value!r},' for key, value in args.items())
@@ -1148,7 +1150,6 @@ if __name__ == "__main__":
 """
 
         output.write(to_bytes(wrapper))
-
         b_module_data = output.getvalue()
 
     elif module_substyle == 'powershell':
@@ -1249,6 +1250,7 @@ def modify_module(
         become_plugin=None,
         environment=None,
         remote_is_local=False,
+        module_temp_dir=None,
 ) -> _BuiltModule:
     """
     Used to insert chunks of code into modules before transfer rather than
@@ -1290,6 +1292,7 @@ def modify_module(
         become_plugin=become_plugin,
         environment=environment,
         remote_is_local=remote_is_local,
+        module_temp_dir=module_temp_dir,
     )
 
     b_module_data = module_bits.b_module_data
