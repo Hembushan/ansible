@@ -805,11 +805,6 @@ class StrategyBase:
         """
         ti_copy = included_file._task.copy(exclude_parent=True)
         ti_copy._parent = included_file._task._parent
-
-        temp_vars = ti_copy.vars | included_file._vars
-
-        ti_copy.vars = temp_vars
-
         return ti_copy
 
     def _load_included_file(self, included_file: IncludedFile, iterator, is_handler=False, handle_stats_and_callbacks=True):
@@ -849,8 +844,8 @@ class StrategyBase:
                 variable_manager=self._variable_manager,
             )
             if handle_stats_and_callbacks:
-                for host in included_file._hosts:
-                    self._tqm._stats.increment('ok', host.name)
+                for hv in included_file._hosts:
+                    self._tqm._stats.increment('ok', hv.host.name)
         except AnsibleParserError:
             raise
         except AnsibleError as e:
@@ -862,9 +857,9 @@ class StrategyBase:
                 for tr in included_file._results:
                     tr._return_data['failed'] = True
 
-                for host in included_file._hosts:
-                    tr = _RawTaskResult(host=host, task=included_file._task, return_data=dict(failed=True, reason=reason), task_fields={})
-                    self._tqm._stats.increment('failures', host.name)
+                for hv in included_file._hosts:
+                    tr = _RawTaskResult(host=hv.host, task=included_file._task, return_data=dict(failed=True, reason=reason), task_fields={})
+                    self._tqm._stats.increment('failures', hv.host.name)
                     self._tqm.send_callback('v2_runner_on_failed', tr)
             raise AnsibleError(reason) from e
 
