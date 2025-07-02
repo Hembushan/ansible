@@ -146,6 +146,8 @@ class Role(Base, Conditional, Taggable, CollectionSearch, Delegatable):
         self._handler_blocks: list[Block] = []
         self._compiled_handler_blocks: list[Block] | None = None
         self._default_vars: dict[str, str] | None = dict()
+        self._deps_default_vars: dict[str, _t.Any] = {}
+        self._deps_export_vars: dict[str, _t.Any] = {}
         self._role_vars: dict[str, str] | None = dict()
         self._had_task_run: dict[str, bool] = dict()
         self._completed: dict[str, bool] = dict()
@@ -258,6 +260,14 @@ class Role(Base, Conditional, Taggable, CollectionSearch, Delegatable):
         if metadata:
             self._metadata = RoleMetadata.load(metadata, owner=self, variable_manager=self._variable_manager, loader=self._loader)
             self._dependencies = self._load_dependencies()
+            seen = []
+            for dep in self.get_all_dependencies():
+                self._deps_default_vars = combine_vars(self._deps_default_vars, dep.get_default_vars())
+                # TODO: re-examine dep loading to see if we are somehow improperly adding the same dep too many times
+                if dep not in seen:
+                    # only take 'exportable' vars from deps
+                    self._deps_export_vars = combine_vars(self._deps_export_vars, dep.get_vars(include_params=False, only_exports=True))
+                    seen.append(dep)
 
         # reset collections list; roles do not inherit collections from parents, just use the defaults
         # FUTURE: use a private config default for this so we can allow it to be overridden later
@@ -482,16 +492,10 @@ class Role(Base, Conditional, Taggable, CollectionSearch, Delegatable):
         return dep_chain
 
     def get_default_vars(self, dep_chain=None):
-        dep_chain = [] if dep_chain is None else dep_chain
-
-        default_vars = dict()
-        for dep in self.get_all_dependencies():
-            default_vars = combine_vars(default_vars, dep.get_default_vars())
-        if dep_chain:
-            for parent in dep_chain:
-                default_vars = combine_vars(default_vars, parent._default_vars)
-        default_vars = combine_vars(default_vars, self._default_vars)
-        return default_vars
+        default_vars = self._deps_default_vars.copy()
+        for parent in dep_chain or []:
+            default_vars = combine_vars(default_vars, parent._default_vars)
+        return combine_vars(default_vars, self._default_vars)
 
     def get_inherited_vars(self, dep_chain=None, only_exports=False):
         dep_chain = [] if dep_chain is None else dep_chain
@@ -518,21 +522,12 @@ class Role(Base, Conditional, Taggable, CollectionSearch, Delegatable):
     def get_vars(self, dep_chain=None, include_params=True, only_exports=False):
         dep_chain = [] if dep_chain is None else dep_chain
 
-        all_vars = {}
-
         # get role_vars: from parent objects
         # TODO: is this right precedence for inherited role_vars?
         all_vars = self.get_inherited_vars(dep_chain, only_exports=only_exports)
 
         # get exported variables from meta/dependencies
-        seen = []
-        for dep in self.get_all_dependencies():
-            # Avoid rerunning dupe deps since they can have vars from previous invocations and they accumulate in deps
-            # TODO: re-examine dep loading to see if we are somehow improperly adding the same dep too many times
-            if dep not in seen:
-                # only take 'exportable' vars from deps
-                all_vars = combine_vars(all_vars, dep.get_vars(include_params=False, only_exports=True))
-                seen.append(dep)
+        all_vars = combine_vars(all_vars, self._deps_export_vars)
 
         # role_vars come from vars/ in a role
         all_vars = combine_vars(all_vars, self._role_vars)
