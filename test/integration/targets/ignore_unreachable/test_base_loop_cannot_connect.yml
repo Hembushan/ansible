@@ -29,6 +29,8 @@
 
   - meta: clear_host_errors
 
+- hosts: nonexistent
+  tasks:
   - assert:
       that:
         - unreachable_ignored is not unreachable
