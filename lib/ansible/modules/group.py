@@ -38,6 +38,7 @@ options:
         description:
             - Whether to delete a group even if it is the primary group of a user.
             - Only applicable on platforms which implement a C(--force) flag on the group deletion command.
+            - Not applicable on BusyBox and Alpine Linux.
         type: bool
         default: false
         version_added: "2.15"
@@ -651,6 +652,9 @@ class BusyBoxGroup(Group):
         return self.execute_command(cmd)
 
     def group_del(self):
+        if self.module.params['force']:
+            self.module.fail_json(msg='force is not a valid option for this platform.')
+
         cmd = [self.module.get_bin_path('delgroup', True), self.name]
         return self.execute_command(cmd)
 
