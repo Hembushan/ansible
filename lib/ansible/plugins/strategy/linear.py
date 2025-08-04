@@ -261,7 +261,7 @@ class StrategyModule(StrategyBase):
                             for new_block in new_blocks:
                                 if is_handler:
                                     for task in new_block.get_tasks():
-                                        task.notified_hosts = [hv.host for hv in included_file._hosts]
+                                        task.notified_hosts = included_file._hosts[:]
                                     final_block = new_block
                                 else:
                                     task_vars = self._variable_manager.get_vars(
@@ -276,7 +276,7 @@ class StrategyModule(StrategyBase):
 
                                 included_tasks.extend(final_block.get_tasks())
 
-                                for hv in included_file._hosts:
+                                for hv in included_file._hvs:
                                     if hv.host in hosts_left:
                                         fb_copy = final_block.copy(exclude_parent=True)
                                         fb_copy._parent = final_block._parent
@@ -298,7 +298,7 @@ class StrategyModule(StrategyBase):
                         else:
                             # since we skip incrementing the stats when the task result is
                             # first processed, we do so now for each host in the list
-                            for hv in included_file._hosts:
+                            for hv in included_file._hvs:
                                 self._tqm._stats.increment('ok', hv.host.name)
                             self._tqm.send_callback('v2_playbook_on_include', included_file)
 

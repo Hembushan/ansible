@@ -844,7 +844,7 @@ class StrategyBase:
                 variable_manager=self._variable_manager,
             )
             if handle_stats_and_callbacks:
-                for hv in included_file._hosts:
+                for hv in included_file._hvs:
                     self._tqm._stats.increment('ok', hv.host.name)
         except AnsibleParserError:
             raise
@@ -857,7 +857,7 @@ class StrategyBase:
                 for tr in included_file._results:
                     tr._return_data['failed'] = True
 
-                for hv in included_file._hosts:
+                for hv in included_file._hvs:
                     tr = _RawTaskResult(host=hv.host, task=included_file._task, return_data=dict(failed=True, reason=reason), task_fields={})
                     self._tqm._stats.increment('failures', hv.host.name)
                     self._tqm.send_callback('v2_runner_on_failed', tr)

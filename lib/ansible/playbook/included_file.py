@@ -36,13 +36,16 @@ from ansible.vars.manager import VariableManager
 display = Display()
 
 
-@dataclass
+@dataclass(frozen=True)
 class HV:
     host: Host
-    vars: dict = field(compare=False)
+    vars: dict = field(compare=False, hash=False)
 
     @property
     def name(self):
+        """This property is a compatibility shim, for the common task of getting the
+        name of a ``Host`` object from the ``hosts`` field of an ``IncludedFile``.
+        """
         return self.host.name
 
 
@@ -52,18 +55,22 @@ class IncludedFile:
         self._filename = filename
         self._args = args
         self._task = task
-        self._hosts: list[HV] = []
+        self._hvs: set[HV] = set()
         self._is_role = is_role
         self._results: list[_RawTaskResult] = []
 
     @property
-    def _vars(self):
+    def _hosts(self) -> list[Host]:
+        return sorted((hv.host for hv in self._hvs), key=lambda host: host.name)
+
+    @property
+    def _vars(self) -> dict:
         display.deprecated("The '_vars' attribute is no longer used.", version="2.23")
         return {}
 
     def add_host(self, host: HV) -> None:
-        if host not in self._hosts:
-            self._hosts.append(host)
+        if host not in self._hvs:
+            self._hvs.add(host)
             return
 
         raise ValueError()

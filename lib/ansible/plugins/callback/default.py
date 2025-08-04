@@ -294,7 +294,7 @@ class CallbackModule(CallbackBase):
 
     def v2_playbook_on_include(self, included_file):
         msg = 'included: %s for %s' % (included_file._filename, ", ".join([h.name for h in included_file._hosts]))
-        labels = {self._get_item_label(hv.vars) for hv in included_file._hosts}
+        labels = {self._get_item_label(hv.vars) for hv in included_file._hvs}
         labels.discard(None)
         if len(labels) == 1:
             msg += " => (item=%s)" % labels.pop()

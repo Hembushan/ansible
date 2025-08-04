@@ -128,7 +128,8 @@ def test_process_include_tasks_results(mock_iterator, mock_variable_manager):
     assert isinstance(res, list)
     assert len(res) == 1
     assert res[0]._filename == os.path.join(os.getcwd(), 'include_test.yml')
-    assert res[0]._hosts == [HV(host1, {}), HV(host2, {})]
+    assert res[0]._hosts == [host1, host2]
+    assert res[0]._hvs == {HV(host1, {}), HV(host2, {})}
     assert res[0]._args == {}
     assert res[0]._vars == {}
 
@@ -165,8 +166,8 @@ def test_process_include_tasks_diff_files(mock_iterator, mock_variable_manager):
     assert res[0]._filename == os.path.join(os.getcwd(), 'include_test.yml')
     assert res[1]._filename == os.path.join(os.getcwd(), 'other_include_test.yml')
 
-    assert res[0]._hosts == [HV(host1, {})]
-    assert res[1]._hosts == [HV(host2, {})]
+    assert res[0]._hvs == {HV(host1, {})}
+    assert res[1]._hvs == {HV(host2, {})}
 
     assert res[0]._args == {}
     assert res[1]._args == {}
@@ -204,8 +205,8 @@ def test_process_include_tasks_simulate_free(mock_iterator, mock_variable_manage
     assert res[0]._filename == os.path.join(os.getcwd(), 'include_test.yml')
     assert res[1]._filename == os.path.join(os.getcwd(), 'include_test.yml')
 
-    assert res[0]._hosts == [HV(host1, {})]
-    assert res[1]._hosts == [HV(host2, {})]
+    assert res[0]._hvs == {HV(host1, {})}
+    assert res[1]._hvs == {HV(host2, {})}
 
     assert res[0]._args == {}
     assert res[1]._args == {}
@@ -308,8 +309,8 @@ def test_process_include_simulate_free_block_role_tasks(mock_iterator, mock_vari
     # with different tasks
     assert res[0]._task != res[1]._task
 
-    assert res[0]._hosts == [HV(host1, {})]
-    assert res[1]._hosts == [HV(host2, {})]
+    assert res[0]._hvs == {HV(host1, {})}
+    assert res[1]._hvs == {HV(host2, {})}
 
     assert res[0]._args == {}
     assert res[1]._args == {}
