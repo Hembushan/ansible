@@ -407,7 +407,7 @@
           assert:
             that:
               - force_delete is failed
-              - "'force is not a valid option' in force_delete.msg"
+              - "'The force option is not supported' in force_delete.msg"
 
       always:
         - name: Cleanup group
@@ -415,7 +415,7 @@
             name: groupdeltest
             state: absent
 
-      when: ansible_distribution in ["Alpine"]
+      when: ansible_distribution in ["MacOSX", "Alpine", "FreeBSD"]
 
     # create system group
 
