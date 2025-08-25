@@ -34,9 +34,10 @@ options:
         version_added: "2.9"
     split:
         description:
-                        - Character used to split the database values into lists/arrays such as V(:) or V(\t),
-                            otherwise it will try to pick one depending on the database.
-                        - Must be non-empty when provided; an empty string is invalid.
+                                                - Character used to split the database values into lists/arrays such as ':' or a tab character,
+                                                        otherwise it will try to pick one depending on the database.
+                                                - Falsy/invalid values (for example an empty string) will be ignored with a warning and
+                                                    autodetection will be used.
         type: str
     fail_key:
         description:
@@ -139,13 +140,13 @@ def main():
     service = module.params.get('service')
     fail_key = module.params.get('fail_key')
 
-    # Validate split early: Python str.split("") raises ValueError("empty separator")
-    # Provide a clean module error instead of an unhandled traceback.
-    if split == "":
-        module.fail_json(msg=(
-            "Invalid parameter: 'split' cannot be an empty string. "
-            "Omit 'split' to auto-detect, or set it to a non-empty delimiter such as ':' or '\\t'."
-        ))
+    # Normalize split: treat falsy/invalid values (e.g., empty string) as autodetect.
+    # If user provided an invalid value (not None but falsy), emit a warning.
+    if not split:
+        if split is not None:
+            module.warn("Ignoring invalid split option (%r), using autodetection" % (split,))
+        # autodetect default based on database
+        split = ':' if database in colon else None
 
     getent_bin = module.get_bin_path('getent', True)
 
@@ -157,8 +158,7 @@ def main():
     if service is not None:
         cmd.extend(['-s', service])
 
-    if split is None and database in colon:
-        split = ':'
+    # split already normalized above; nothing else to do here
 
     try:
         rc, out, err = module.run_command(cmd)
@@ -172,11 +172,8 @@ def main():
     if rc == 0:
         seen = {}
         for line in out.splitlines():
-            # Defensive: catch any unexpected ValueError from invalid split values
-            try:
-                record = line.split(split)
-            except ValueError as e:
-                module.fail_json(msg="Invalid split value: %s" % to_native(e))
+            # Split line using the (possibly autodetected) separator
+            record = line.split(split)
 
             if record[0] in seen:
                 # more than one result for same key, ensure we store in a list
