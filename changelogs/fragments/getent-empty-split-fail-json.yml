@@ -1,0 +1,2 @@
+bugfixes:
+  - "getent - handle empty ``split`` value gracefully by failing via fail_json() instead of raising a Python ValueError traceback."

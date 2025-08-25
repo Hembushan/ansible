@@ -34,8 +34,9 @@ options:
         version_added: "2.9"
     split:
         description:
-            - Character used to split the database values into lists/arrays such as V(:) or V(\\t),
-              otherwise it will try to pick one depending on the database.
+                        - Character used to split the database values into lists/arrays such as V(:) or V(\t),
+                            otherwise it will try to pick one depending on the database.
+                        - Must be non-empty when provided; an empty string is invalid.
         type: str
     fail_key:
         description:
@@ -138,6 +139,14 @@ def main():
     service = module.params.get('service')
     fail_key = module.params.get('fail_key')
 
+    # Validate split early: Python str.split("") raises ValueError("empty separator")
+    # Provide a clean module error instead of an unhandled traceback.
+    if split == "":
+        module.fail_json(msg=(
+            "Invalid parameter: 'split' cannot be an empty string. "
+            "Omit 'split' to auto-detect, or set it to a non-empty delimiter such as ':' or '\\t'."
+        ))
+
     getent_bin = module.get_bin_path('getent', True)
 
     if key is not None:
@@ -163,7 +172,11 @@ def main():
     if rc == 0:
         seen = {}
         for line in out.splitlines():
-            record = line.split(split)
+            # Defensive: catch any unexpected ValueError from invalid split values
+            try:
+                record = line.split(split)
+            except ValueError as e:
+                module.fail_json(msg="Invalid split value: %s" % to_native(e))
 
             if record[0] in seen:
                 # more than one result for same key, ensure we store in a list
