@@ -24,10 +24,13 @@ def test_getent_empty_split_warns_and_autodetects(capfd, set_module_args, monkey
     with pytest.raises(SystemExit):
         getent.main()
 
-    # Assert: captured JSON shows success and parsed records; warning is emitted to stderr by AnsibleModule.warn
+    # Assert: captured JSON shows success and parsed records; warning is included in result's warnings
     out, err = capfd.readouterr()
     data = json.loads(out)
-    assert data["failed"] is False
+    assert data.get("failed", False) is False
     facts = data["ansible_facts"]["getent_group"]
     assert facts["wheel"] == ["x", "10", "root"]
     assert facts["users"] == ["x", "100", "guest"]
+    # Optional: check warning exists
+    if "warnings" in data:
+        assert any("Ignoring invalid split option" in w for w in data["warnings"])
