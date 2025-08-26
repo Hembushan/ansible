@@ -83,7 +83,8 @@ class ActionModule(ActionBase):
             replacing_behavior.emit_warnings()
 
         else:
-            result['skipped_reason'] = "Verbosity threshold not met."
+            result['skip_reason'] = "Verbosity threshold not met."
+            result['skipped_reason'] = result['skip_reason']
             result['skipped'] = True
 
         result['failed'] = False
