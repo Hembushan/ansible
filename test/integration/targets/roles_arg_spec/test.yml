@@ -475,5 +475,8 @@
           assert:
             that:
               - ansible_failed_result.argument_errors | length == 1
+              - ansible_failed_result.argument_errors[0] is search(expected_error)
               - ansible_failed_result.validate_args_context.name == 'validate_role_req'
               - ansible_failed_result.validate_args_context.argument_spec_name == "main"
+          vars:
+            expected_error: "^argument 'version' is of type str and we were unable to convert to int"
