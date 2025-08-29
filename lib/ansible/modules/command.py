@@ -248,11 +248,12 @@ from ansible.module_utils.common.collections import is_iterable
 
 
 _DEPRECATE_SKIPPED_STDOUT = _tags.Deprecated(
-    msg='stdout` is deprecated when creates/removes is used',
+    msg='`stdout` is deprecated when creates/removes is used',
     version='2.24',
     deprecator=_deprecator.ANSIBLE_CORE_DEPRECATOR,
     help_text='Use `skip_reason` instead.',
 )
+
 
 def main():
 
