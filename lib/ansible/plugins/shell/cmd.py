@@ -7,7 +7,7 @@ name: cmd
 version_added: '2.8'
 short_description: Windows Command Prompt
 description:
-- Used with the 'ssh' connection plugin and no C(DefaultShell) has been set on the Windows host.
+- Used with the 'winrm' connection or 'ssh' with no C(DefaultShell) set on the Windows host.
 extends_documentation_fragment:
 - shell_windows
 """
@@ -33,7 +33,10 @@ class ShellModule(PSShellModule):
     # Used by various parts of Ansible to do Windows specific changes
     _IS_WINDOWS = True
 
-    def quote(self, cmd):
+    def join(self, cmd_parts: list[str]) -> str:
+        return " ".join([self.quote(a) for a in cmd_parts])
+
+    def quote(self, cmd: str) -> str:
         # cmd does not support single quotes that the shlex_quote uses. We need to override the quoting behaviour to
         # better match cmd.exe.
         # https://blogs.msdn.microsoft.com/twistylittlepassagesallalike/2011/04/23/everyone-quotes-command-line-arguments-the-wrong-way/
