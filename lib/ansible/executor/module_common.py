@@ -316,7 +316,7 @@ def _slurp(path):
     return data
 
 
-def _get_shebang(interpreter, task_vars, templar: _template.Templar, args=tuple(), remote_is_local=False):
+def _get_shebang(interpreter: str, task_vars, templar: _template.Templar, args=tuple(), remote_is_local: bool = False) -> tuple[str, str]:
     """
       Handles the different ways ansible allows overriding the shebang target for a module.
     """
@@ -1344,7 +1344,7 @@ def modify_module(
             b_lines = b_module_data.split(b"\n", 1)
 
             if interpreter != new_interpreter:
-                b_lines[0] = to_bytes(shebang, errors='surrogate_or_strict', nonstring='passthru')
+                b_lines[0] = to_bytes(shebang, errors='surrogate_or_strict', nonstring='strict')
 
             b_module_data = b"\n".join(b_lines)
 
