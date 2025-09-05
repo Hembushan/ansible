@@ -66,7 +66,7 @@ def do_unvault(vault, secret, vault_id='filter_default'):
     return to_native(data)
 
 
-class FilterModule(object):
+class FilterModule:
     """ Ansible vault jinja2 filters """
 
     def filters(self):
