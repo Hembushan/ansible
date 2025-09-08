@@ -33,7 +33,7 @@ from ansible.playbook.task_include import TaskInclude
 from ansible.playbook.role_include import IncludeRole
 from ansible.executor import task_result
 
-from ansible.playbook.included_file import IncludedFile
+from ansible.playbook.included_file import IncludedFile, HV
 from ansible.errors import AnsibleParserError
 
 
@@ -59,8 +59,8 @@ def test_equals_ok():
     task = MagicMock(name='MockTask')
     task._uuid = uuid
     task._parent = parent
-    inc_a = IncludedFile('a.yml', {}, {}, task)
-    inc_b = IncludedFile('a.yml', {}, {}, task)
+    inc_a = IncludedFile('a.yml', {}, task)
+    inc_b = IncludedFile('a.yml', {}, task)
     assert inc_a == inc_b
 
 
@@ -73,8 +73,8 @@ def test_equals_different_tasks():
     task_b = MagicMock(name='MockTask')
     task_b._uuid = '22-22'
     task_b._parent = parent
-    inc_a = IncludedFile('a.yml', {}, {}, task_a)
-    inc_b = IncludedFile('a.yml', {}, {}, task_b)
+    inc_a = IncludedFile('a.yml', {}, task_a)
+    inc_b = IncludedFile('a.yml', {}, task_b)
     assert inc_a != inc_b
 
 
@@ -89,20 +89,19 @@ def test_equals_different_parents():
     task_b = MagicMock(name='MockTask')
     task_b._uuid = '11-11'
     task_b._parent = parent_b
-    inc_a = IncludedFile('a.yml', {}, {}, task_a)
-    inc_b = IncludedFile('a.yml', {}, {}, task_b)
+    inc_a = IncludedFile('a.yml', {}, task_a)
+    inc_b = IncludedFile('a.yml', {}, task_b)
     assert inc_a != inc_b
 
 
 def test_included_file_instantiation():
     filename = 'somefile.yml'
 
-    inc_file = IncludedFile(filename=filename, args={}, vars={}, task=None)
+    inc_file = IncludedFile(filename=filename, args={}, task=None)
 
     assert isinstance(inc_file, IncludedFile)
     assert inc_file._filename == filename
     assert inc_file._args == {}
-    assert inc_file._vars == {}
     assert inc_file._task is None
 
 
@@ -130,6 +129,7 @@ def test_process_include_tasks_results(mock_iterator, mock_variable_manager):
     assert len(res) == 1
     assert res[0]._filename == os.path.join(os.getcwd(), 'include_test.yml')
     assert res[0]._hosts == [host1, host2]
+    assert res[0]._hvs == {HV(host1, {}), HV(host2, {})}
     assert res[0]._args == {}
     assert res[0]._vars == {}
 
@@ -166,8 +166,8 @@ def test_process_include_tasks_diff_files(mock_iterator, mock_variable_manager):
     assert res[0]._filename == os.path.join(os.getcwd(), 'include_test.yml')
     assert res[1]._filename == os.path.join(os.getcwd(), 'other_include_test.yml')
 
-    assert res[0]._hosts == [host1]
-    assert res[1]._hosts == [host2]
+    assert res[0]._hvs == {HV(host1, {})}
+    assert res[1]._hvs == {HV(host2, {})}
 
     assert res[0]._args == {}
     assert res[1]._args == {}
@@ -205,8 +205,8 @@ def test_process_include_tasks_simulate_free(mock_iterator, mock_variable_manage
     assert res[0]._filename == os.path.join(os.getcwd(), 'include_test.yml')
     assert res[1]._filename == os.path.join(os.getcwd(), 'include_test.yml')
 
-    assert res[0]._hosts == [host1]
-    assert res[1]._hosts == [host2]
+    assert res[0]._hvs == {HV(host1, {})}
+    assert res[1]._hvs == {HV(host2, {})}
 
     assert res[0]._args == {}
     assert res[1]._args == {}
@@ -309,8 +309,8 @@ def test_process_include_simulate_free_block_role_tasks(mock_iterator, mock_vari
     # with different tasks
     assert res[0]._task != res[1]._task
 
-    assert res[0]._hosts == [host1]
-    assert res[1]._hosts == [host2]
+    assert res[0]._hvs == {HV(host1, {})}
+    assert res[1]._hvs == {HV(host2, {})}
 
     assert res[0]._args == {'tasks_from': 'task1.yml'}
     assert res[1]._args == {'tasks_from': 'task2.yml'}
