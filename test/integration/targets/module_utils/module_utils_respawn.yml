@@ -1,5 +1,11 @@
 - hosts: testhost
   tasks:
+  - name: install psutil using package manager
+    package:
+      name: python3-psutil
+      state: present
+    when: ansible_facts["os_family"] in ['Debian', 'Alpine', 'RedHat']
+
   - name: install psutil using pip (non-Linux)
     pip:
       name: psutil==5.9.8
