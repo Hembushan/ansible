@@ -503,7 +503,7 @@ def main():
 
         interpreters = ['/usr/bin/python3', '/usr/bin/python']
 
-        interpreter = probe_interpreters_for_module(interpreters, 'debian')
+        interpreter = probe_interpreters_for_module(interpreters, module_names=['debian'])
 
         if interpreter:
             # found the Python bindings; respawn this module under the interpreter where we found them
@@ -520,7 +520,7 @@ def main():
             module.fail_json(msg=f'{deb_pkg_name} is not installed, and install_python_debian is False')
 
         # try again to find the bindings in common places
-        interpreter = probe_interpreters_for_module(interpreters, 'debian')
+        interpreter = probe_interpreters_for_module(interpreters, module_names=['debian'])
 
         if interpreter:
             # found the Python bindings; respawn this module under the interpreter where we found them

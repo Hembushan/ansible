@@ -9,8 +9,10 @@ import subprocess
 import sys
 import typing as t
 
+from ansible.module_utils.common import warnings
 from ansible.module_utils.common.text.converters import to_bytes
 from ansible.module_utils._internal._ansiballz import _respawn
+
 
 _ANSIBLE_PARENT_PATH = pathlib.Path(__file__).parents[3]
 
@@ -48,7 +50,7 @@ def respawn_module(interpreter_path) -> t.NoReturn:
     sys.exit(rc)  # pylint: disable=ansible-bad-function
 
 
-def probe_interpreters_for_module(interpreter_paths, module_name):
+def probe_interpreters_for_module(interpreter_paths, module_name=None, module_names=None):
     """
     Probes a supplied list of Python interpreters, returning the first one capable of
     importing the named module. This is useful when attempting to locate a "system
@@ -58,6 +60,7 @@ def probe_interpreters_for_module(interpreter_paths, module_name):
     in order, and the first path that exists and can successfully import the named module will
     be returned (or ``None`` if probing fails for all supplied paths).
     :arg module_name: fully-qualified Python module name to probe for (for example, ``selinux``)
+    :arg module_names: list of fully-qualified Python module names to probe for (for example, ``['selinux', 'dnf']``)
     """
     PYTHONPATH = os.getenv('PYTHONPATH', '')
 
@@ -65,6 +68,24 @@ def probe_interpreters_for_module(interpreter_paths, module_name):
     env.update({
         'PYTHONPATH': f'{_ANSIBLE_PARENT_PATH}:{PYTHONPATH}'.rstrip(': ')
     })
+
+    import_string = ''
+    if module_names is not None:
+        module_names.append('ansible.module_utils.basic')
+        import_string = f"import {', '.join(module_names)}"
+
+    if module_name is not None:
+        warnings.deprecate(
+            msg='Use of module_name is deprecated.',
+            version='2.24',
+            obj=module_name,
+            help_text='Use module_names instead to import multiple Python modules.',
+        )
+        module_import = f'import {module_name}, ansible.module_utils.basic'
+        if import_string:
+            import_string += f'; {module_import}'
+        else:
+            import_string = module_import
 
     for interpreter_path in interpreter_paths:
         if not os.path.exists(interpreter_path):
@@ -74,7 +95,7 @@ def probe_interpreters_for_module(interpreter_paths, module_name):
                 [
                     interpreter_path,
                     '-c',
-                    f'import {module_name}, ansible.module_utils.basic',
+                    import_string,
                 ],
                 env=env,
             )

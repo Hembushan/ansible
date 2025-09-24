@@ -1,0 +1,16 @@
+- hosts: psutil
+  connection: containers.podman.podman
+  tasks:
+  - name: install psutil using pip (non-Linux)
+    pip:
+      name: psutil==5.9.8
+    when: ansible_facts["system"] != 'Linux'
+
+  - name: Use a specially crafted module to see if things were imported correctly
+    test_respawn:
+    register: result
+
+  - name: Check that the Python module imported 
+    assert:
+      that:
+        - result.changed

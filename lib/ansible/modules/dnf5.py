@@ -527,7 +527,7 @@ class Dnf5Module(YumDnf):
         if not has_respawned():
             for attempt in (1, 2):
                 # probe well-known system Python locations for accessible bindings
-                interpreter = probe_interpreters_for_module(system_interpreters, "libdnf5")
+                interpreter = probe_interpreters_for_module(system_interpreters, module_names=["libdnf5"])
                 if interpreter:
                     # respawn under the interpreter where the bindings should be found
                     respawn_module(interpreter)

@@ -488,7 +488,7 @@ class DnfModule(YumDnf):
 
         if not has_respawned():
             # probe well-known system Python locations for accessible bindings, favoring py3
-            interpreter = probe_interpreters_for_module(system_interpreters, 'dnf')
+            interpreter = probe_interpreters_for_module(system_interpreters, module_names=['dnf'])
 
             if interpreter:
                 # respawn under the interpreter where the bindings should be found
