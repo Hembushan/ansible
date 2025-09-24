@@ -1,5 +1,4 @@
-- hosts: psutil
-  connection: containers.podman.podman
+- hosts: testhost
   tasks:
   - name: install psutil using pip (non-Linux)
     pip:
