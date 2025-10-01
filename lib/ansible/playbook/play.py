@@ -303,82 +303,54 @@ class Play(Base, Taggable, CollectionSearch):
         roles (which are themselves compiled recursively) and/or the list of
         tasks specified in the play.
         """
-        # create a block containing a single flush handlers meta
-        # task, so we can be sure to run handlers at certain points
-        # of the playbook execution
+        block_list = []
+
+        # create a block so these task can inherit from the play
         flush_block = Block(play=self)
 
-        t = Task(block=flush_block)
-        t.action = 'meta'
-        t._resolved_action = 'ansible.builtin.meta'
-        t.args['_raw_params'] = 'flush_handlers'
-        t.implicit = True
-        t.set_loader(self._loader)
-
-        if self.tags:
-            # Avoid calling flush_handlers in case the whole play is skipped on tags,
-            # this could be performance improvement since calling flush_handlers on
-            # large inventories could be expensive even if no hosts are notified
-            # since we call flush_handlers per host.
-            # Block.filter_tagged_tasks ignores evaluating tags on implicit meta
-            # tasks so we need to explicitly call Task.evaluate_tags here.
-            t.tags = self.tags
-            if t.evaluate_tags(self.only_tags, self.skip_tags, all_vars=self.vars):
-                flush_block.block = [t]
-        else:
-            flush_block.block = [t]
-
-        # NOTE keep flush_handlers tasks even if a section has no regular tasks,
-        #      there may be notified handlers from the previous section
-        #      (typically when a handler notifies a handler defined before)
-        block_list = []
-        if self.force_handlers:
-            noop_task = Task()
-            noop_task.action = 'meta'
-            noop_task.args['_raw_params'] = 'noop'
-            noop_task.implicit = True
-            noop_task.set_loader(self._loader)
-
-            b = Block(play=self)
-            if self.pre_tasks:
-                b.block = self.pre_tasks
-            else:
-                nt = noop_task.copy(exclude_parent=True)
-                nt._parent = b
-                b.block = [nt]
-            b.always = [flush_block]
-            block_list.append(b)
-
-            tasks = self._compile_roles() + self.tasks
-            b = Block(play=self)
-            if tasks:
-                b.block = tasks
-            else:
-                nt = noop_task.copy(exclude_parent=True)
-                nt._parent = b
-                b.block = [nt]
-            b.always = [flush_block]
-            block_list.append(b)
-
-            b = Block(play=self)
-            if self.post_tasks:
-                b.block = self.post_tasks
-            else:
-                nt = noop_task.copy(exclude_parent=True)
-                nt._parent = b
-                b.block = [nt]
-            b.always = [flush_block]
-            block_list.append(b)
-
+        # throw away task to test if we just skip the play and avoid a LOT of work
+        skip_test_task = Task(block=flush_block)
+        if not skip_test_task.evaluate_tags([], self.skip_tags, all_vars=self.vars):
             return block_list
 
-        block_list.extend(self.pre_tasks)
-        block_list.append(flush_block)
-        block_list.extend(self._compile_roles())
-        block_list.extend(self.tasks)
-        block_list.append(flush_block)
-        block_list.extend(self.post_tasks)
-        block_list.append(flush_block)
+        flush = Task(block=flush_block)
+        flush.action = 'meta'
+        flush._resolved_action = 'ansible.builtin.meta'
+        flush.args['_raw_params'] = 'flush_handlers'
+        flush.implicit = True
+        flush.set_loader(self._loader)
+        flush.tags = ['always']
+
+        all_tasks = (self.pre_tasks, self._compile_roles() + self.tasks, self.post_tasks)
+
+        if self.force_handlers:
+            # NOTE keep flush_handlers tasks even if a section has no regular tasks,
+            #      there may be notified handlers from the previous section
+            #      (typically when a handler notifies a handler defined before)
+
+            noop = Task()
+            noop.action = 'meta'
+            noop._resolved_action = 'ansible.builtin.meta'
+            noop.args['_raw_params'] = 'noop'
+            noop.implicit = True
+            noop.set_loader(self._loader)
+
+            def _copy_and_reparent(t: Task, b: Block) -> Task:
+                nt = t.copy(exclude_parent=True)
+                nt._parent = b
+                return nt
+
+            for tasklist in all_tasks:
+                b = Block(play=self)
+                nt = _copy_and_reparent(noop, b)
+                b.block = tasklist or nt
+                b.always = [_copy_and_reparent(flush, b)]
+                block_list.append(b)
+        else:
+            flush_block.block = [flush]
+            for tasklist in all_tasks:
+                block_list.extend(tasklist)
+                block_list.append(flush_block)
 
         return block_list
 
