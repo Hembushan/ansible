@@ -26,15 +26,19 @@ if t.TYPE_CHECKING:
         '_ComputedReqKindsMixin',
     )
 
+from ansible import release, constants as C
 from ansible.errors import AnsibleError, AnsibleAssertionError
-from ansible.galaxy.api import GalaxyAPI
+from ansible.galaxy.api import GalaxyAPI, _DEFAULT_NORMALIZED_SERVER
 from ansible.galaxy.collection import HAS_PACKAGING, PkgReq
 from ansible.module_utils.common.text.converters import to_bytes, to_native, to_text
 from ansible.module_utils.common.arg_spec import ArgumentSpecValidator
+from ansible.plugins.loader import _does_collection_support_ansible_version
 from ansible.utils.collection_loader import AnsibleCollectionRef
 from ansible.utils.display import Display
+from ansible.utils.version import SemanticVersion, LooseVersion
 
 
+_ANSIBLE_RUNTIME_VERSION = SemanticVersion.from_loose_version(LooseVersion(release.__version__)).vstring
 _ALLOW_CONCRETE_POINTER_IN_SOURCE = False  # NOTE: This is a feature flag
 _GALAXY_YAML = b'galaxy.yml'
 _MANIFEST_JSON = b'MANIFEST.json'
@@ -168,7 +172,7 @@ def _is_concrete_artifact_pointer(tested_str):
 class _ComputedReqKindsMixin:
     UNIQUE_ATTRS = ('fqcn', 'ver', 'src', 'type')
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: object, **kwargs: object) -> None:
         if not self.may_have_offline_galaxy_info:
             self._source_info = None
         else:
@@ -180,6 +184,11 @@ class _ComputedReqKindsMixin:
                 self.name,
                 self.ver
             )
+        # This is used by requires_ansible requirement error handling.
+        # ResolutionImpossible causes have access to the parent,
+        # i.e. the incompatible collection containing the metadata,
+        # but not its origin.
+        self._parent: Candidate | None = None
 
     def __hash__(self):
         return hash(tuple(getattr(self, attr) for attr in _ComputedReqKindsMixin.UNIQUE_ATTRS))
@@ -517,7 +526,7 @@ class _ComputedReqKindsMixin:
 
     @property
     def canonical_package_id(self):
-        if not self.is_virtual:
+        if not self.is_virtual or self.is_ansible_runtime:
             return to_native(self.fqcn)
 
         return (
@@ -527,7 +536,15 @@ class _ComputedReqKindsMixin:
 
     @property
     def is_virtual(self):
-        return self.is_scm or self.is_subdirs
+        # TODO: make it easier to plumb non-collection types through the dependency resolver.
+        # For example, if is_virtual is False, it shouldn't be assumed that the requirement
+        # is a collection, has metadata, has a SemVer version, and is installable.
+        # It would be safer to handle expected types explicitly, and error otherwise.
+        return self.is_scm or self.is_subdirs or self.is_ansible_runtime
+
+    @property
+    def is_ansible_runtime(self):
+        return self.type == "requires_ansible"
 
     @property
     def is_file(self):
@@ -631,3 +648,53 @@ class Candidate(
 
         signatures = self.src.get_collection_signatures(self.namespace, self.name, self.ver)
         return self.__class__(self.fqcn, self.ver, self.src, self.type, frozenset([*self.signatures, *signatures]))
+
+
+class AnsibleRequirement(Requirement):
+    @property
+    def supports_ansible(self):
+        """Whether the requires_ansible metadata is compatible with the ansible-core version.
+
+        If the version is unspecified/None/"", it is assumed to be compatible, to match runtime behavior.
+        """
+        # If no versions of a collection support ansible-core, the default behavior would select
+        # an ancient version missing metadata if there is one.
+        # TODO: add a toggle to require the metadata.
+        if self.ver in ('', None) and C.COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH != 'ignore':
+
+            warning = ""
+
+            if self._parent.type == 'galaxy' and self._parent.src.api_server != _DEFAULT_NORMALIZED_SERVER:
+                # warning for custom galaxy servers
+                warning = f"Galaxy server {self._parent.src.api_server} didn't return " \
+                          f"'requires_ansible' metadata for {self._parent!r} or "
+
+            display.warning(
+                f"{warning}{self._parent!r} has not documented 'requires_ansible' in the meta/runtime.yml. "
+                f"Assuming compatibility with ansible-core {_ANSIBLE_RUNTIME_VERSION}."
+            )
+        return (
+            _does_collection_support_ansible_version(self.ver or '', _ANSIBLE_RUNTIME_VERSION)
+            or C.COLLECTIONS_ON_ANSIBLE_VERSION_MISMATCH == "ignore"
+        )
+
+    @classmethod
+    def from_collection(cls, concrete_art_mgr: ConcreteArtifactsManager, candidate: Candidate):
+        """
+        Create a Requirement from a collection's requires_ansible metadata.
+        """
+        # NOTE: This should be called in/after calling find_matches.
+        # The candidate.src.requires_ansible cache is populated in find_matches.
+        # The concrete artifact data is available after the temporary artifact is downloaded or built.
+        if candidate.is_virtual:
+            return None
+
+        if candidate.type == 'galaxy':
+            requires_ansible = (candidate.src.requires_ansible.get(candidate.fqcn) or {}).get(candidate.ver)
+        else:
+            requires_ansible = concrete_art_mgr.get_direct_requires_ansible(candidate)
+
+        # Passing the "fqcn" attribute so __unicode__ doesn't need to be overridden.
+        res = cls("ansible-core", requires_ansible, None, "requires_ansible", None)
+        res._parent = candidate
+        return res
