@@ -44,6 +44,7 @@ options:
     seuser:
         description:
             - Optionally sets the C(seuser) type C(user_u) on SELinux enabled systems.
+            - This parameter will be ignored on macOS, *BSD, BusyBox-based distros and Buildroot.
         type: str
         version_added: "2.1"
     group:
@@ -1344,6 +1345,12 @@ class User(object):
         except OSError:
             return None
         return ssh_public_key
+
+    def check_seuser_support(self):
+        # Now only Generic platform supports the seuser parameter
+        if self.platform != 'Generic':
+            self.module.warn(f"The 'seuser' parameter is not supported on {self.distribution or self.platform} "
+                             "as it lacks SELinux support and has been ignored.")
 
     def create_user(self):
         # by default we use the create_user_useradd method
@@ -3354,6 +3361,9 @@ def main():
                 parent = os.path.dirname(user.home)
                 if not os.path.isdir(parent):
                     path_needs_parents = True
+
+            if user.seuser:
+                user.check_seuser_support()
 
             (rc, out, err) = user.create_user()
 
