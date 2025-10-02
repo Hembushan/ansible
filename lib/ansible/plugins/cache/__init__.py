@@ -40,6 +40,8 @@ display = Display()
 
 class BaseCacheModule(AnsiblePlugin):
 
+    _INVALID = frozenset({'\\', '..'})
+
     # Backwards compat only.  Just import the global display instead
     _display = display
     _persistent = True
@@ -90,6 +92,7 @@ class BaseFileCacheModule(BaseCacheModule):
             self._timeout = float(C.CACHE_PLUGIN_TIMEOUT)
         self.plugin_name = resource_from_fqcr(self.__module__)
         self._cache = {}
+        self._unsanitary = {}
         self.validate_cache_connection()
 
     def _get_cache_connection(self, source):
@@ -98,6 +101,19 @@ class BaseFileCacheModule(BaseCacheModule):
                 return os.path.expanduser(os.path.expandvars(source))
             except TypeError:
                 pass
+
+    def _sanitize_key(self, key):
+
+        sub = False
+        for invalid in self._INVALID:
+            if invalid in key:
+                safe = key.replace(invalid, '_')
+                sub = True
+
+        if sub:
+            self._unsanityr[safe] = key
+            return safe
+        return key
 
     def validate_cache_connection(self):
         if not self._cache_dir:
@@ -128,6 +144,7 @@ class BaseFileCacheModule(BaseCacheModule):
         and it would be problematic if the key did expire after some long running tasks and
         user gets 'undefined' error in the same play """
 
+        key = self._sanitize_key(key)
         if key not in self._cache:
 
             if self.has_expired(key) or key == "":
@@ -152,6 +169,7 @@ class BaseFileCacheModule(BaseCacheModule):
 
     def set(self, key, value):
 
+        key = self._sanitize_key(key)
         self._cache[key] = value
 
         cachefile = self._get_cache_file_name(key)
@@ -175,6 +193,7 @@ class BaseFileCacheModule(BaseCacheModule):
 
     def has_expired(self, key):
 
+        key = self._sanitize_key(key)
         if self._timeout == 0:
             return False
 
@@ -208,11 +227,13 @@ class BaseFileCacheModule(BaseCacheModule):
 
             k = k[prefix_length:]
             if not self.has_expired(k):
-                keys.append(k)
+                # if key was 'sanitized' return orig, if not, key itself
+                keys.append(self._unsanitary.get(k, k))
 
         return keys
 
     def contains(self, key):
+        key = self._sanitize_key(key)
         cachefile = self._get_cache_file_name(key)
 
         if key in self._cache:
@@ -229,6 +250,7 @@ class BaseFileCacheModule(BaseCacheModule):
             display.error_as_warning(f"Error in {self.plugin_name!r} cache plugin while trying to stat {cachefile!r}.", exception=ex)
 
     def delete(self, key):
+        key = self._sanitize_key(key)
         try:
             del self._cache[key]
         except KeyError:
