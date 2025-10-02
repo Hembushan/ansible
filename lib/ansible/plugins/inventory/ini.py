@@ -6,6 +6,19 @@ DOCUMENTATION = """
     name: ini
     version_added: "2.4"
     short_description: Uses an Ansible INI file as inventory source.
+    options:
+      allowed_extensions:
+        description:
+            - What extensions this plugin will activate for.
+            - Currently it allows all extensions but in the future it will be set to 'ini' by default.
+        version_added: "2.19"
+        type: list
+        elements: str
+        ini:
+           - section: inventory_plugin_ini
+             key: allowed_extensions
+        env:
+           - name: ANSIBLE_INVENTORY_PLUGIN_INI_EXT
     description:
         - INI file based inventory, sections are groups or group related with special C(:modifiers).
         - Entries in sections C([group_1]) are hosts, members of the group.
@@ -27,6 +40,9 @@ DOCUMENTATION = """
         - Enabled in configuration by default.
         - Consider switching to YAML format for inventory sources to avoid confusion on the actual type of a variable.
           The YAML inventory plugin processes variable values consistently and correctly.
+        - Passing an empty string C('') as part of O(allowed_extensions) allows matching files without extension.
+        - Making O(allowed_extensions) an empty list or C(None) will match files regardless of extension.
+          This would make the inventory plugin match previous behaviour.
 """
 
 EXAMPLES = """# fmt: ini
@@ -73,10 +89,11 @@ host4 # same host as above, but member of 2 groups, will inherit vars from both
 """
 
 import ast
-import os
 import re
 import typing as t
 import warnings
+
+from pathlib import Path
 
 from ansible.inventory.group import to_safe_group_name
 from ansible.plugins.inventory import BaseFileInventoryPlugin
@@ -104,15 +121,32 @@ class InventoryModule(BaseFileInventoryPlugin):
 
         self.patterns: dict[str, re.Pattern] = {}
         self._origin: Origin | None = None
+        self._show_deprecation = False
 
     def verify_file(self, path):
-        # hardcode exclusion for TOML to prevent partial parsing of things we know we don't want
-        return super().verify_file(path) and os.path.splitext(path)[1] != '.toml'
+
+        valid = super().verify_file(path)
+
+        p = Path(path)
+        allowed = self.get_option('allowed_extensions')
+        if valid:
+            if allowed:
+                if p.suffix[1:] not in allowed:
+                    valid = False
+            elif p.suffix[1:] != 'ini':
+                self._show_deprecation = True
+        return valid
 
     def parse(self, inventory, loader, path: str, cache=True):
 
         super(InventoryModule, self).parse(inventory, loader, path)
 
+        if self._show_deprecation:
+            self.display.deprecated(
+                f"Parsed inventory source with invalid extension {path!r}.",
+                help_text="Change the file extension to '.ini' or configure 'allowed_extensions'.",
+                version="2.23"
+            )
         try:
             # Read in the hosts, groups, and variables defined in the inventory file.
             if self.loader:
@@ -321,10 +355,10 @@ class InventoryModule(BaseFileInventoryPlugin):
 
         # Try to process anything remaining as a series of key=value pairs.
         variables = {}
-        for t in tokens[1:]:
-            if '=' not in t:
-                self._raise_error("Expected key=value host variable assignment, got: %s" % (t))
-            (k, v) = t.split('=', 1)
+        for token in tokens[1:]:
+            if '=' not in token:
+                self._raise_error(f"Expected key=value host variable assignment, got: {token}")
+            k, v = token.split('=', 1)
             variables[self._origin.tag(k)] = self._parse_value(v)
 
         return hostnames, port, variables
