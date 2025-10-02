@@ -34,8 +34,10 @@ options:
         version_added: "2.9"
     split:
         description:
-            - Character used to split the database values into lists/arrays such as V(:) or V(\\t),
-              otherwise it will try to pick one depending on the database.
+                                                - Character used to split the database values into lists/arrays such as ':' or a tab character,
+                                                        otherwise it will try to pick one depending on the database.
+                                                - Falsy/invalid values (for example an empty string) will be ignored with a warning and
+                                                    autodetection will be used.
         type: str
     fail_key:
         description:
@@ -138,6 +140,14 @@ def main():
     service = module.params.get('service')
     fail_key = module.params.get('fail_key')
 
+    # Normalize split: treat falsy/invalid values (e.g., empty string) as autodetect.
+    # If user provided an invalid value (not None but falsy), emit a warning.
+    if not split:
+        if split is not None:
+            module.warn("Ignoring invalid split option (%r), using autodetection" % (split,))
+        # autodetect default based on database
+        split = ':' if database in colon else None
+
     getent_bin = module.get_bin_path('getent', True)
 
     if key is not None:
@@ -148,8 +158,7 @@ def main():
     if service is not None:
         cmd.extend(['-s', service])
 
-    if split is None and database in colon:
-        split = ':'
+    # split already normalized above; nothing else to do here
 
     try:
         rc, out, err = module.run_command(cmd)
@@ -163,6 +172,7 @@ def main():
     if rc == 0:
         seen = {}
         for line in out.splitlines():
+            # Split line using the (possibly autodetected) separator
             record = line.split(split)
 
             if record[0] in seen:
