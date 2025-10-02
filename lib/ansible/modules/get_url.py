@@ -391,6 +391,19 @@ def url_filename(url):
     return fn
 
 
+def url_path(url):
+    fn = os.path.dirname(urlsplit(url)[2])
+    if fn == '':
+        return '/'
+    return fn
+
+
+def pre_prefix(str, prefix):
+    if str.startswith(prefix):
+        str_new = str[len(prefix):]
+    return str_new
+
+
 def url_get(module, url, dest, use_proxy, last_mod_time, force, timeout=10, headers=None, tmp_dest='', method='GET', unredirected_headers=None,
             decompress=True, ciphers=None, use_netrc=True):
     """
@@ -582,6 +595,33 @@ def main():
             os.remove(checksum_tmpsrc)
             filename = url_filename(url)
             checksum_map = parse_digest_lines(filename=filename, lines=lines)
+            if len(lines) == 1 and len(lines[0].split()) == 1:
+                # Only a single line with a single string
+                # treat it as a checksum only file
+                checksum_map.append((lines[0], filename))
+            else:
+                # The assumption here is the file is in the format of
+                # checksum filename
+                for line in lines:
+                    # Split by one whitespace to keep the leading type char ' ' (whitespace) for text and '*' for binary
+                    parts = line.split(" ", 1)
+                    if len(parts) == 2:
+                        # Remove the leading type char, we expect
+                        if parts[1].startswith((" ", "*",)):
+                            parts[1] = parts[1][1:]
+
+                        # Append checksum and path without potential leading './'
+                        checksum_map.append((parts[0], parts[1].lstrip("./")))
+
+            path = url_path(url)
+
+            # Calculate relative path between file url and checksum url
+            relative_path = pre_prefix(path, os.path.commonpath([path, url_path(checksum_url)]))
+
+            if relative_path == '' :
+                filename = url_filename(url)
+            else :
+                filename = "%s/%s" % (relative_path, url_filename(url))
             # Look through each line in the checksum file for a hash corresponding to
             # the filename in the url, returning the first hash that is found.
             for cksum in (s for (s, f) in checksum_map if f == filename):
