@@ -152,3 +152,37 @@ class TestGroup(unittest.TestCase):
         B.parent_groups.append(A)
         # finishes in finite time
         self.assertEqual(A.get_ancestors(), set([A, B]))
+
+    def test_set_priority_valid_values(self):
+        """Test that valid priority values are set correctly"""
+        group = Group('test_group')
+        
+        param_list = [
+            (5, 5),  # int
+            ('10', 10),  # string
+            (-1, -1)  # negative number
+        ]
+        for priority, expected in param_list:
+            group.set_priority(priority)
+            self.assertEqual(group.priority, expected)
+
+    def test_set_priority_invalid_values(self):
+        """Test that invalid priority values are handled gracefully with warnings"""
+        group = Group('test_group')
+        original_priority = group.priority
+
+        # Test with invalid string
+        group.set_priority('invalid')
+        self.assertEqual(group.priority, original_priority)  # Should remain unchanged
+
+        # Test with None
+        group.set_priority(None)
+        self.assertEqual(group.priority, original_priority)  # Should remain unchanged
+
+        # Test with dict
+        group.set_priority({'key': 'value'})
+        self.assertEqual(group.priority, original_priority)  # Should remain unchanged
+
+        # Test with list
+        group.set_priority(['item'])
+        self.assertEqual(group.priority, original_priority)  # Should remain unchanged
