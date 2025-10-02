@@ -1,0 +1,35 @@
+---
+- name: Test if new user with no password is unlocked by default
+  block:
+    - name: Remove ansibulluser
+      user:
+        name: ansibulluser
+        state: absent
+        remove: yes
+
+    - name: Create ansibulluser without password
+      user:
+        name: ansibulluser
+      register: password_lock_1
+
+    - name: Ensure task reported changes appropriately
+      assert:
+        that:
+          - password_lock_1 is changed
+
+    - name: Get account status
+      getent:
+        database: shadow
+        key: ansibulluser
+
+    - name: Ensure account is unlocked
+      assert:
+        that:
+          - getent_shadow['ansibulluser'][0].startswith('*')
+
+  always:
+    - name: Remove ansibulluser
+      user:
+        name: ansibulluser
+        state: absent
+        remove: yes
