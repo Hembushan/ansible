@@ -73,6 +73,13 @@ for test_strategy in linear free; do
   grep -qv 'Failed to end_batch' <<< "$out"
 done
 
+# test clear_host_errors meta task
+for test_strategy in linear free; do
+    out="$(ansible-playbook test_clear_host_errors.yml -i testhost3, -i inventory.yml -e test_strategy=$test_strategy -vv "$@")"
+    [ "$(grep -c "recovered" <<< "$out")" -eq 2 ]
+    [ "$(grep -c "always" <<< "$out")" -eq 4 ]
+done
+
 # test refresh
 ansible-playbook -i inventory_refresh.yml refresh.yml "$@"
 ansible-playbook -i inventory_refresh.yml refresh_preserve_dynamic.yml "$@"

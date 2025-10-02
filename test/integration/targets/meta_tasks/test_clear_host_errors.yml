@@ -1,0 +1,81 @@
+- name: Test unreachable host with clear_host_errors (play 1/2)
+  hosts:
+    - testhost
+    - testhost2
+  vars:
+    ansible_connection: "{{ (inventory_hostname == 'testhost2') | ternary('ssh', 'local') }}"
+    ansible_ssh_timeout: 1
+  gather_facts: true
+  strategy: "{{ test_strategy }}"
+  tasks:
+    - fail:
+      when: inventory_hostname == 'testhost2'
+      retries: 3
+      # ensure clear_host_errors is called after the host has failed for free
+      until: ansible_current_hosts == ['testhost']
+
+    - meta: clear_host_errors
+
+    - fail:
+      when: inventory_hostname == 'testhost2'
+
+- name: Test unreachable host recovery (play 2/2)
+  hosts:
+    - testhost2
+  gather_facts: no
+  strategy: "{{ test_strategy }}"
+  tasks:
+    - debug: msg="recovered unreachable host"
+
+- name: Test failed host with clear_host_errors (play 1/2)
+  hosts:
+    - testhost
+    - testhost2
+  gather_facts: no
+  tasks:
+    - fail:
+      when: inventory_hostname == 'testhost2'
+
+    - meta: clear_host_errors
+
+    - fail:
+      when: inventory_hostname == 'testhost2'
+
+- name: Test failed host recovery (play 2/2)
+  hosts:
+    - testhost2
+  gather_facts: no
+  strategy: "{{ test_strategy }}"
+  tasks:
+    - debug: msg="recovered failed host"
+
+- name: Test clear_host_errors in blocks (play 1/1)
+  hosts:
+    - testhost
+    - testhost2
+    - testhost3
+  gather_facts: no
+  strategy: "{{ test_strategy }}"
+  tasks:
+    - block:
+        - name: Fail 2 hosts quickly
+          ping:
+          loop: "{{ range(0, (inventory_hostname == 'testhost') | ternary(2, 1)) | list }}"
+          loop_control:
+            pause: 2
+          failed_when: inventory_hostname == 'testhost2'
+          vars:
+            ansible_connection: "{{ (inventory_hostname == 'testhost3') | ternary('ssh', 'local') }}"
+            ansible_ssh_timeout: 1
+
+        - fail:
+          when: inventory_hostname != 'testhost'
+
+        - meta: clear_host_errors
+      always:
+        - debug: msg="Running always"
+
+    - debug: msg="Post-always"
+
+    - fail:
+      when: inventory_hostname == 'testhost3'
