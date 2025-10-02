@@ -550,7 +550,7 @@ class ActionBase(ABC, _AnsiblePluginInfoMixin):
         self._connection.put_file(local_path, remote_path)
         return remote_path
 
-    def _transfer_data(self, remote_path: str | bytes, data: str | bytes) -> str | bytes:
+    def _transfer_data(self, remote_path: str, data: str | bytes) -> str:
         """
         Copies the module data out to the temporary module path.
         """

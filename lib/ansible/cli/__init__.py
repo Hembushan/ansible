@@ -612,7 +612,7 @@ class CLI(ABC):
         elif not os.path.exists(b_pwd_file):
             raise AnsibleError("The password file %s was not found" % pwd_file)
 
-        elif is_executable(pwd_file):
+        elif is_executable(b_pwd_file):
             display.vvvv(u'The password file %s is a script.' % to_text(pwd_file))
             cmd = [b_pwd_file]
 
