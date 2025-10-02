@@ -342,7 +342,9 @@ class DataLoader:
         :returns: An absolute path to the filename ``source`` if found
         :raises: An AnsibleFileNotFound Exception if the file is found to exist in the search paths
         """
-        source_root = source.split('/')[0]
+        source_root = None
+        if source:
+            source_root = source.split('/')[0]
         basedir = self.get_basedir()
         result = None
         search = []
@@ -461,6 +463,7 @@ class DataLoader:
         extensions.
         """
 
+        jpath = os.path.join(path, name)
         found: list[str] = []
 
         if extensions is None:
@@ -470,11 +473,11 @@ class DataLoader:
         for ext in extensions:
 
             if '.' in ext:
-                full_path = path + ext
+                full_path = jpath + ext
             elif ext:
-                full_path = '.'.join([path, ext])
+                full_path = '.'.join([jpath, ext])
             else:
-                full_path = path
+                full_path = jpath
 
             if self.path_exists(full_path):
                 if self.is_directory(full_path):
