@@ -49,7 +49,7 @@ _EXEC_PERM_BITS = S_IXANY       # execute permission bits
 _DEFAULT_PERM = S_IRWU_RWG_RWO  # default file permission bits
 
 
-def is_executable(path):
+def is_executable(path: str) -> bool:
     # This function's signature needs to be repeated
     # as the first line of its docstring.
     # This method is reused by the basic module,
@@ -70,7 +70,7 @@ def is_executable(path):
     # These are all bitfields so first bitwise-or all the permissions we're
     # looking for, then bitwise-and with the file's mode to determine if any
     # execute bits are set.
-    return ((stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH) & os.stat(path)[stat.ST_MODE])
+    return bool((stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH) & os.stat(path)[stat.ST_MODE])
 
 
 def format_attributes(attributes):
