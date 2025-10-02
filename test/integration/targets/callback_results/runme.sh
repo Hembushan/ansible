@@ -23,4 +23,16 @@ echo $?
 # check variables are interpolated in 'started'
 UNTEMPLATED_STARTED="^.*\[started .*{{.*}}.*$"
 echo "Checking we dont have untemplated started in stdout."
-grep -e "${UNTEMPLATED_STARTED}" "${OUTFILE}" || exit 0
+grep -e "${UNTEMPLATED_STARTED}" "${OUTFILE}" || echo "success"
+
+# test configuring display_skipped_hosts using --extra-vars
+omit_skipped="$(ansible-playbook skip_hosts.yml -v --extra-vars @./callback_vars.yml "$@")"
+if [[ "$omit_skipped" == *skip_reason* ]]; then
+  echo "Failed to configure display_skipped_hosts (false)"
+  exit 1
+fi
+include_skipped="$(ansible-playbook skip_hosts.yml -v --extra-vars @./callback_vars.yml --extra-vars indirect_extra=true "$@")"
+if [[ "$include_skipped" != *skip_reason* ]]; then
+    echo "Failed to configure display_skipped_hosts (true)"
+    exit 1
+fi
