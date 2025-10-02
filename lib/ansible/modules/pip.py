@@ -293,6 +293,7 @@ virtualenv:
 """
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -611,6 +612,60 @@ def setup_virtualenv(module, env, chdir, out, err):
     return out, err, cmd
 
 
+def _resolve_package_names(
+        module: AnsibleModule,
+        package_list: list[Package],
+        pip: list[str],
+        python_bin: str
+) -> list[Package]:
+    """Return a list of Packages with names extracted from metadata using pip"""
+    pkgs_to_resolve = [pkg for pkg in package_list if not pkg.has_requirement]
+
+    if not pkgs_to_resolve:
+        return package_list
+
+    # Unsetting 'FORCE_COLOR' with 'NO_COLOR' and 'TTY_COMPATIBLE' env vars, helps to
+    # clean pip output without injected ANSI sequences that might corrupt it.
+    os.environ.pop('FORCE_COLOR', None)
+
+    # pip install --dry-run is not available in pip versions older than 22.2 and it doesn't
+    # work correctly on all cases until 24.1, so check for this and use the non-resolved
+    # package names if pip is outdated.
+    pip_dep = _get_package_info(module, "pip", python_bin)
+
+    if not pip_dep:
+        module.warn("Could not determine pip version, check module may not behave as expected")
+        return package_list
+
+    installed_pip = LooseVersion(pip_dep.split('==')[1])
+    minimum_pip = LooseVersion("24.1")
+
+    if installed_pip < minimum_pip:
+        module.warn("Using check mode with packages from vcs urls, file paths, or archives will not behave as expected when using pip versions <24.1")
+        return package_list  # Just use the default behavior
+
+    rc, json_out, err = module.run_command(
+        [*pip, 'install', '--dry-run', '--ignore-installed', '--quiet', '--no-color', '--report=-', *(str(pkg) for pkg in pkgs_to_resolve)],
+        environ_update={
+            'NO_COLOR': '1',
+            'TTY_COMPATIBLE': '0',
+        },
+    )
+
+    if rc == 0:
+        # If it succeeds, handle the report
+        report = json.loads(json_out)
+        package_objects = (
+            Package(install_report['metadata']['name'], version_string=install_report['metadata']['version'])
+            for install_report in report['install']
+        )
+    else:
+        module.fail_json(rc=rc, msg=json_out, err=err)
+
+    other_packages = (pkg for pkg in package_list if pkg.has_requirement)
+    return [*other_packages, *package_objects]
+
+
 class Package:
     """Python distribution package metadata wrapper.
 
@@ -662,6 +717,11 @@ class Package:
                 op_dict[op](version_to_test, LooseVersion(ver))
                 for op, ver in self._requirement.specs
             )
+
+    @property
+    def has_requirement(self) -> bool:
+        """Compute whether the object represents complex requirement."""
+        return self._requirement is not None
 
     @staticmethod
     def canonicalize_name(name):
@@ -845,7 +905,9 @@ def main():
                                 pkg_list.append(formatted_dep)
                                 out += '%s\n' % formatted_dep
 
-                for package in packages:
+                normalized_package_list = _resolve_package_names(module, packages, pip, py_bin)
+
+                for package in normalized_package_list:
                     is_present = _is_present(module, package, pkg_list, pkg_cmd)
                     if (state == 'present' and not is_present) or (state == 'absent' and is_present):
                         changed = True
