@@ -45,6 +45,10 @@ param (
     $TempPath,
 
     [Parameter()]
+    [string]
+    $PwshPath,
+
+    [Parameter()]
     [PSObject]
     $ActionParameters
 )
@@ -67,6 +71,81 @@ begin {
         # PSRP will not have a console host so this will fail. The line here is
         # to ignore sanity checks.
         $null = $_
+    }
+
+    $respawnPipeline = $null
+    if ($PwshPath) {
+        $null = $PSBoundParameters.Remove('PwshPath')
+
+        $targetPwsh = Get-Command -Name $PwshPath -CommandType Application -ErrorAction Ignore |
+            ForEach-Object { [Path]::GetFullPath($_.Path) }
+        if (-not $targetPwsh) {
+            @{
+                failed = $true
+                msg = "Could not find the specified PowerShell interpreter '$PwshPath'."
+            } | ConvertTo-Json -Compress
+            $Host.SetShouldExit(1)
+            return
+        }
+
+        # Resolve the path in case of a symbolic link, ResolveLinkTarget is
+        # present in pwsh 7+.
+        if ([Directory]::ResolveLinkTarget) {
+            $targetPath = [Directory]::ResolveLinkTarget($targetPwsh, $true)
+            if ($targetPath) {
+                $targetPwsh = $targetPath.FullName
+            }
+        }
+        else {
+            while ($true) {
+                $target = Get-Item -LiteralPath $targetPwsh
+                if ($target.LinkType -ne 'SymbolicLink') {
+                    break
+                }
+
+                $targetPath = $target.Target
+                if ($targetPath -notmatch '([a-z]:[\\/])|([\\/]{2})') {
+                    $targetPath = [Path]::Combine(
+                        [Path]::GetDirectoryName($targetPwsh),
+                        $targetPath)
+                }
+                $targetPwsh = [Path]::GetFullPath($targetPath)
+            }
+        }
+
+        # We don't compare the exe as the current process may not be the
+        # normal interpreter but the WSManProvHost used by PSRP. Instead see if
+        # the PSHome path is the same as the target interpreter directory.
+        $targetPSHome = Split-Path -Path $targetPwsh -Parent
+        if ($targetPSHome -ne $PSHome) {
+            $bootstrapWrapper = (Get-PSCallStack)[1].InvocationInfo.MyCommand.Definition
+            $encCommand = [Convert]::ToBase64String([Encoding]::Unicode.GetBytes($bootstrapWrapper))
+
+            $targetPwshArgs = @(
+                '-NoProfile'
+                '-NonInteractive'
+                if ($PSVersionTable.PSVersion -lt '6.0' -or $IsWindows) {
+                    '-ExecutionPolicy'
+                    'Unrestricted'
+                }
+                '-EncodedCommand'
+                $encCommand
+            )
+
+            $execManifest = @{
+                name = 'exec_wrapper-respawn.ps1'
+                params = $PSBoundParameters
+                script = $MyInvocation.MyCommand.Definition
+            } | ConvertTo-Json -Compress -Depth 99
+
+            $Script:AnsibleExecRespawn = $false
+            $respawnPipeline = { & $targetPwsh @targetPwshArgs }.GetSteppablePipeline()
+            $null = $respawnPipeline.Begin($true)
+            $null = $respawnPipeline.Process($execManifest)
+            $null = $respawnPipeline.Process("`0`0`0`0")
+            # Remaining input will be sent in the process block
+            return
+        }
     }
 
     if ($MinOSVersion) {
@@ -94,7 +173,12 @@ begin {
     }
 
     # $Script:AnsibleManifest = @{}  # Defined in process/end.
-    $Script:AnsibleShouldConstrain = [SystemPolicy]::GetSystemLockdownPolicy() -eq 'Enforce'
+    $Script:AnsibleShouldConstrain = if ($PSVersionTable.PSVersion -lt '6.0' -or $IsWindows) {
+        [SystemPolicy]::GetSystemLockdownPolicy() -eq 'Enforce'
+    }
+    else {
+        $false
+    }
     $Script:AnsibleTrustedHashList = [HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $Script:AnsibleUnsupportedHashList = [HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $Script:AnsibleWrapperWarnings = [List[string]]::new()
@@ -663,6 +747,11 @@ begin {
 }
 
 process {
+    if ($respawnPipeline) {
+        $null = $respawnPipeline.Process($InputObject)
+        return
+    }
+
     try {
         if ($actionPipeline) {
             # We received our manifest and started the action pipeline, redirect
@@ -690,6 +779,11 @@ process {
 }
 
 end {
+    if ($respawnPipeline) {
+        $respawnPipeline.End()
+        return
+    }
+
     try {
         if ($jsonPipeline) {
             # Only manifest input was received, process it now and start the
