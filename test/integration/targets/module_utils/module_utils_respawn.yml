@@ -1,0 +1,25 @@
+- hosts: testhost
+  tasks:
+  - name: install socat for alpine
+    command: apk add py3-psutil
+    when: ansible_facts.distribution == 'Alpine'
+
+  - name: install psutil using package manager
+    package:
+      name: python3-psutil
+      state: present
+    when: ansible_facts["os_family"] in ['Debian', 'RedHat']
+
+  - name: install psutil using pip (non-Linux)
+    pip:
+      name: psutil==5.9.8
+    when: ansible_facts["system"] != 'Linux'
+
+  - name: Use a specially crafted module to see if things were imported correctly
+    test_respawn:
+    register: result
+
+  - name: Check that the Python module imported 
+    assert:
+      that:
+        - result.changed

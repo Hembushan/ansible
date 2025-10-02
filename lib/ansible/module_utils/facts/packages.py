@@ -93,7 +93,7 @@ class RespawningLibMgr(LibMgr):
                 # It looks like this package manager is installed
                 if not has_respawned():
                     # See if respawning will help
-                    interpreter_path = probe_interpreters_for_module(self.INTERPRETERS, self.LIB)
+                    interpreter_path = probe_interpreters_for_module(self.INTERPRETERS, module_names=[self.LIB])
                     if interpreter_path:
                         respawn_module(interpreter_path)
                         # The module will exit when the respawned copy completes

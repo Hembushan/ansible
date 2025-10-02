@@ -1,0 +1,4 @@
+---
+deprecated_features:
+    - respawn - Using module_name is deprecated in probe_interpreters_for_module API in favor of module_names in order
+      to accomodate multiple Python modules (https://github.com/ansible/ansible/issues/85037).

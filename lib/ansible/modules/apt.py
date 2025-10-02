@@ -1298,7 +1298,7 @@ def main():
 
         interpreters = ['/usr/bin/python3', '/usr/bin/python']
 
-        interpreter = probe_interpreters_for_module(interpreters, 'apt')
+        interpreter = probe_interpreters_for_module(interpreters, module_names=['apt'])
 
         if interpreter:
             # found the Python bindings; respawn this module under the interpreter where we found them
@@ -1333,7 +1333,7 @@ def main():
             module.run_command(apt_pkg_cmd, check_rc=True)
 
             # try again to find the bindings in common places
-            interpreter = probe_interpreters_for_module(interpreters, 'apt')
+            interpreter = probe_interpreters_for_module(interpreters, module_names=['apt'])
 
             if interpreter:
                 # found the Python bindings; respawn this module under the interpreter where we found them

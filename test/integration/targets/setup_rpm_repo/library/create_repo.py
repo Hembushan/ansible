@@ -116,7 +116,7 @@ def main():
     if not HAS_RPMFLUFF:
         system_interpreters = ['/usr/libexec/platform-python', '/usr/bin/python3', '/usr/bin/python']
 
-        interpreter = probe_interpreters_for_module(system_interpreters, 'rpmfluff')
+        interpreter = probe_interpreters_for_module(system_interpreters, module_names=['rpmfluff'])
 
         if not interpreter or has_respawned():
             module.fail_json('unable to find rpmfluff; tried {0}'.format(system_interpreters))
