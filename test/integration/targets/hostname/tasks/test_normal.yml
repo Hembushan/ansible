@@ -24,3 +24,13 @@
       - hn3 is not changed
       - current_after_hn2.stdout == 'crocodile.ansible.test.doesthiswork.net.example.com'
       - current_after_hn2.stdout == current_after_hn2.stdout
+
+- name: Test use=generic
+  become: True
+  hostname:
+    name: crocodile.ansible.test.doesthiswork.net.example.com
+    use: generic
+  register: hn4
+
+- assert:
+    that: hn4 is not changed
