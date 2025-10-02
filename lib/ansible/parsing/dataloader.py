@@ -330,7 +330,7 @@ class DataLoader:
 
         return candidate
 
-    def path_dwim_relative_stack(self, paths: list[str], dirname: str, source: str, is_role: bool = False) -> str:
+    def path_dwim_relative_stack(self, paths: list[str], dirname: str | None, source: str, is_role: bool = False) -> str:
         """
         find one file in first path in stack taking roles into account and adding play basedir as fallback
 
@@ -363,16 +363,19 @@ class DataLoader:
 
                 # if path is in role and 'tasks' not there already, add it into the search
                 if (is_role or self._is_role(path)) and pb_base_dir.endswith('/tasks'):
-                    search.append(os.path.join(os.path.dirname(pb_base_dir), dirname, source))
+                    if dirname:
+                        search.append(os.path.join(os.path.dirname(pb_base_dir), dirname, source))
+                    else:
+                        search.append(os.path.join(os.path.dirname(pb_base_dir), source))
                     search.append(os.path.join(pb_base_dir, source))
                 # don't add dirname if user already is using it in source
-                if source_root != dirname:
+                if dirname and source_root != dirname:
                     search.append(os.path.join(upath, dirname, source))
                 search.append(os.path.join(upath, source))
 
             # always append basedir as last resort
             # don't add dirname if user already is using it in source
-            if source_root != dirname:
+            if dirname and source_root != dirname:
                 search.append(os.path.join(basedir, dirname, source))
             search.append(os.path.join(basedir, source))
 
