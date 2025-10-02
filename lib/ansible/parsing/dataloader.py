@@ -365,8 +365,6 @@ class DataLoader:
                 if (is_role or self._is_role(path)) and pb_base_dir.endswith('/tasks'):
                     if dirname:
                         search.append(os.path.join(os.path.dirname(pb_base_dir), dirname, source))
-                    else:
-                        search.append(os.path.join(os.path.dirname(pb_base_dir), source))
                     search.append(os.path.join(pb_base_dir, source))
                 # don't add dirname if user already is using it in source
                 if dirname and source_root != dirname:
