@@ -1175,11 +1175,10 @@ def main():
         # do we need to change perms?
         for filename in handler.files_created_by_archive:
             file_args['path'] = os.path.join(b_dest, to_bytes(filename, errors='surrogate_or_strict'))
-
-            try:
-                res_args['changed'] = module.set_fs_attributes_if_different(file_args, res_args['changed'], expand=False)
-            except OSError as ex:
-                module.fail_json("Unexpected error when accessing exploded file.", exception=ex, **res_args)
+            diff_attrs = {}
+            res_args['changed'] = module.set_fs_attributes_if_different(file_args, res_args.get('changed', False), diff_attrs, expand=False)
+            if diff_attrs:
+                res_args.setdefault('diff', {})[filename] = diff_attrs
 
     if module.params['list_files']:
         res_args['files'] = handler.files_in_archive
