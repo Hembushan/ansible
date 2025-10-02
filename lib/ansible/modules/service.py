@@ -153,6 +153,12 @@ EXAMPLES = r"""
     name: network
     state: restarted
     args: eth0
+
+- name: Restart nginx service in the jail called 'myjail' in FreeBSD
+  ansible.builtin.service:
+    name: nginx
+    state: restarted
+    args: -j myjail
 """
 
 RETURN = r"""#"""
@@ -1003,8 +1009,18 @@ class FreeBsdService(Service):
 
         self.sysrc_cmd = self.module.get_bin_path('sysrc')
 
+    def run_service_cmd(self, *, status: str) -> tuple[int, str, str]:
+        """Run a service command with various options considering jail parameter."""
+        # Jail name or verbose takes precedence over other arguments
+        if self.arguments.startswith(('-j', '-v')):
+            cmd = f"{self.svc_cmd} {self.arguments} {self.name} {status}"
+        else:
+            cmd = f"{self.svc_cmd} {self.name} {status} {self.arguments}"
+        return self.execute_command(cmd)
+
     def get_service_status(self):
-        rc, stdout, stderr = self.execute_command("%s %s %s %s" % (self.svc_cmd, self.arguments, self.name, 'onestatus'))
+        rc, stdout, _dummy = self.run_service_cmd(status="onestatus")
+
         if self.name == "pf":
             self.running = "Enabled" in stdout
         else:
@@ -1024,15 +1040,8 @@ class FreeBsdService(Service):
             if os.path.isfile(rcfile):
                 self.rcconf_file = rcfile
 
-        rc, stdout, stderr = self.execute_command("%s %s %s %s" % (self.svc_cmd, self.arguments, self.name, 'rcvar'))
-        try:
-            rcvars = shlex.split(stdout, comments=True)
-        except Exception:
-            # TODO: add a warning to the output with the failure
-            pass
-
-        if not rcvars:
-            self.module.fail_json(msg="unable to determine rcvar", stdout=stdout, stderr=stderr)
+        rc, stdout, stderr = self.run_service_cmd(status="rcvar")
+        rcvars = shlex.split(stdout, comments=True)
 
         # In rare cases, i.e. sendmail, rcvar can return several key=value pairs
         # Usually there is just one, however.  In other rare cases, i.e. uwsgi,
@@ -1067,7 +1076,7 @@ class FreeBsdService(Service):
                     self.module.fail_json(msg="unable to set rcvar using sysrc", stdout=change_stdout, stderr=change_stderr)
 
                 # sysrc does not exit with code 1 on permission error => validate successful change using service(8)
-                rc, check_stdout, check_stderr = self.execute_command("%s %s %s" % (self.svc_cmd, self.name, "enabled"))
+                rc, _dummy, _dummy = self.run_service_cmd(status="enabled")
                 if self.enable != (rc == 0):  # rc = 0 indicates enabled service, rc = 1 indicates disabled service
                     self.module.fail_json(msg="unable to set rcvar: sysrc did not change value", stdout=change_stdout, stderr=change_stderr)
 
@@ -1089,12 +1098,12 @@ class FreeBsdService(Service):
         if self.action == "reload":
             self.action = "onereload"
 
-        ret = self.execute_command("%s %s %s %s" % (self.svc_cmd, self.arguments, self.name, self.action))
+        ret, stdout, stderr = self.run_service_cmd(status=self.action)
 
         if self.sleep:
             time.sleep(self.sleep)
 
-        return ret
+        return ret, stdout, stderr
 
 
 class DragonFlyBsdService(FreeBsdService):
